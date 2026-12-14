@@ -142,7 +142,17 @@ Dashboard photos (products, categories, blog covers, slider and banners) go stra
 6. Optional, faster worldwide: put **CloudFront** in front of the bucket and set `S3_PUBLIC_URL` to its address (e.g. `https://media.waseemgarments.com`).
 7. Run `npm run check:setup`. The S3 lines should say *ok*.
 
-### 6. Deploy on Vercel
+### 6. Order emails
+Every customer gets an order confirmation email with your logo, the items, total, delivery address and payment instructions, right after they place an order. Set up **one** sender:
+
+- **Gmail (quickest):** turn on 2-step verification on the Gmail account, then Google Account → **Security → App passwords** → create one. Set `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=465`, `SMTP_USER=` the Gmail address, `SMTP_PASS=` the 16-letter app password, and `EMAIL_FROM=Waseem Garments <that Gmail address>`. Gmail allows about 500 emails a day.
+- **Resend (best for a shop domain):** sign up at resend.com, add and verify `waseemgarments.com` under **Domains**, create an API key, and set `RESEND_API_KEY` and `EMAIL_FROM=Waseem Garments <orders@waseemgarments.com>`. Until the domain is verified, Resend only delivers to your own address.
+
+Optional: `ORDER_ALERT_EMAIL` gets a hidden copy of every confirmation. The logo in emails loads from `NEXT_PUBLIC_SITE_URL`, so set it to the live address. Without email settings, orders still work and no email is sent.
+
+**Invoices:** open an order in the dashboard and click **Print invoice**. Choose *Save as PDF* to get a PDF with your logo.
+
+### 7. Deploy on Vercel
 1. Push this folder to a **private** GitHub repository. `.env` and `.env.local` are in `.gitignore`, so your secrets are never pushed.
 2. https://vercel.com → **Add New → Project** → import the repository (framework is detected as Next.js).
 3. Under **Environment Variables** add the values from your `.env`. You can paste the whole `.env` file into the first *Key* box and Vercel fills in every row. `SUPABASE_DB_URL` is not needed on Vercel. Set `NEXT_PUBLIC_SITE_URL` to your live address, e.g. `https://waseemgarments.com`, with no slash at the end.

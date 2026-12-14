@@ -45,6 +45,14 @@ for (const name of ['AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY', 'AWS_REGION'])
   }
 }
 
+{
+  const resend = firstEnv('RESEND_API_KEY');
+  const smtp = ['SMTP_HOST', 'SMTP_USER', 'SMTP_PASS'].every((n) => firstEnv(n));
+  console.log('\nOrder confirmation emails');
+  line(Boolean(resend || smtp), resend ? 'sending with Resend (RESEND_API_KEY)' : smtp ? 'sending with SMTP (SMTP_HOST, SMTP_USER, SMTP_PASS)' : 'email provider: add RESEND_API_KEY, or SMTP_HOST + SMTP_USER + SMTP_PASS');
+  console.log(`  ${firstEnv('EMAIL_FROM') ? 'ok     ' : 'not set'} EMAIL_FROM (sender name and address)`);
+}
+
 if (supabaseUrl && service) {
   console.log('\nSupabase tables');
   const tables = ['admins', 'categories', 'products', 'product_variants', 'orders', 'order_items', 'posts', 'messages', 'subscribers', 'site_settings'];

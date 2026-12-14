@@ -3,24 +3,34 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { OrderEditor } from '@/components/admin/order-editor';
+import { OrderInvoice } from '@/components/admin/order-invoice';
 import { PrintButton } from '@/components/admin/print-button';
 import { StatusBadge } from '@/components/admin/status-badge';
 import { requireAdmin } from '@/lib/admin';
+import { getSettings } from '@/lib/catalog';
 import { formatDateTime, formatPrice } from '@/lib/format';
 import type { Order, OrderItem } from '@/lib/types';
 
-export const metadata: Metadata = { title: 'Order' };
+// The title becomes the suggested PDF file name when the invoice is saved.
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const { supabase } = await requireAdmin();
+  const { id } = await params;
+  const { data } = await supabase.from('orders').select('order_number').eq('id', id).maybeSingle();
+  return { title: { absolute: data ? `Invoice ${data.order_number} - Waseem Garments` : 'Order | WG Admin' } };
+}
 
 export default async function AdminOrderPage({ params }: { params: Promise<{ id: string }> }) {
   const { supabase } = await requireAdmin();
   const { id } = await params;
-  const { data } = await supabase.from('orders').select('*, items:order_items(*)').eq('id', id).maybeSingle();
+  const [{ data }, settings] = await Promise.all([supabase.from('orders').select('*, items:order_items(*)').eq('id', id).maybeSingle(), getSettings()]);
   if (!data) notFound();
   const order = data as Order & { items: OrderItem[] };
   const wa = order.phone.replace(/\D/g, '').replace(/^0/, '92');
 
   return (
     <>
+      <OrderInvoice order={order} settings={settings} />
+      <div className="print:hidden">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3 print:hidden">
         <Link href="/admin/orders" className="inline-flex items-center gap-2 text-sm font-bold text-ink-soft hover:text-ink">
           <ArrowLeft className="h-4 w-4" /> All orders
@@ -127,6 +137,7 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
             <OrderEditor order={order} />
           </div>
         </div>
+      </div>
       </div>
     </>
   );

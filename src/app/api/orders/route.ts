@@ -1,6 +1,8 @@
+import { after } from 'next/server';
 import { DEMO_PRODUCTS } from '@/lib/demo-data';
 import { fail, ok, rateLimited, readJson } from '@/lib/api';
 import { getSettings } from '@/lib/catalog';
+import { sendOrderConfirmation } from '@/lib/order-email';
 import { hasServiceRole, isSupabaseConfigured } from '@/lib/supabase/env';
 import { createServiceClient } from '@/lib/supabase/server';
 import { firstError, orderSchema } from '@/lib/validation';
@@ -9,7 +11,7 @@ import { firstError, orderSchema } from '@/lib/validation';
  * POST /api/orders — place an order.
  * Body: { customer: {...}, items: [{ variant_id, quantity }] }
  * Prices, stock and delivery fee are worked out in the database (place_order),
- * never trusted from the browser.
+ * never trusted from the browser. The customer then gets an order confirmation email (lib/order-email.ts).
  */
 export async function POST(request: Request) {
   if (rateLimited(request, 'orders', 8)) return fail(429, 'Too many attempts. Please wait a minute and try again.');
@@ -52,6 +54,10 @@ export async function POST(request: Request) {
     console.error('place_order failed', msg);
     return fail(500, 'We could not place your order. Please try again or contact us on WhatsApp.');
   }
+
+  // Email the customer their order confirmation after the response is sent, so checkout stays fast.
+  const orderId = (data as { id?: string } | null)?.id;
+  if (orderId) after(() => sendOrderConfirmation(orderId));
 
   return ok(data, { status: 201 });
 }

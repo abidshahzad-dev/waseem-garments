@@ -6,7 +6,7 @@ import { signOut } from '@/app/admin/actions/auth';
 import { getAdmin } from '@/lib/admin';
 
 export const metadata: Metadata = {
-  title: { default: 'Dashboard', template: '%s · WG Admin' },
+  title: { default: 'Dashboard', template: '%s | WG Admin' },
   robots: { index: false, follow: false },
 };
 export const dynamic = 'force-dynamic';

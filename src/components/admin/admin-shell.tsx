@@ -92,8 +92,8 @@ export function AdminShell({
   );
 
   return (
-    <div className="min-h-screen bg-[#F7F3EE]">
-      <aside className="fixed inset-y-0 left-0 hidden w-64 bg-brand-deep lg:block">{sidebar}</aside>
+    <div className="min-h-screen bg-[#F7F3EE] print:min-h-0 print:bg-white">
+      <aside className="fixed inset-y-0 left-0 hidden w-64 bg-brand-deep lg:block print:hidden">{sidebar}</aside>
       {open && (
         <div className="fixed inset-0 z-50 lg:hidden">
           <div className="absolute inset-0 bg-ink/50" onClick={() => setOpen(false)} />
@@ -105,14 +105,14 @@ export function AdminShell({
           </aside>
         </div>
       )}
-      <div className="lg:pl-64">
-        <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-line bg-white/90 px-4 py-3 backdrop-blur lg:hidden">
+      <div className="lg:pl-64 print:pl-0">
+        <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-line bg-white/90 px-4 py-3 backdrop-blur lg:hidden print:hidden">
           <button type="button" onClick={() => setOpen(true)} aria-label="Open menu">
             <Menu className="h-6 w-6" />
           </button>
           <span className="font-display text-lg font-bold">WG Admin</span>
         </header>
-        <main className="mx-auto max-w-7xl p-4 sm:p-6 lg:p-8">{children}</main>
+        <main className="mx-auto max-w-7xl p-4 sm:p-6 lg:p-8 print:max-w-none print:p-0">{children}</main>
       </div>
     </div>
   );
