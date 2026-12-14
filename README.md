@@ -123,8 +123,16 @@ Supabase → **Authentication → URL Configuration**:
 - **Site URL**: your live address, e.g. `https://waseemgarments.com`
 - **Redirect URLs**: add `https://waseemgarments.com/auth/callback` and `http://localhost:3000/auth/callback`
 
-### 5. Image uploads (Amazon S3)
-Dashboard photos (products, categories, blog covers, slider and banners) go straight from the browser to your S3 bucket, using a 5-minute upload link that only signed-in admins can get. Without the S3 settings, uploads go to the Supabase Storage `media` bucket instead.
+### 5. Image uploads (S3)
+Dashboard photos (products, categories, blog covers, slider and banners) go straight from the browser to your bucket, using a 5-minute upload link that only signed-in admins can get. Photos never pass through Vercel. Without the S3 settings, uploads go to the Supabase Storage `media` bucket instead.
+
+**Option A: Supabase Storage's S3 connection (simplest, what this shop uses).**
+1. Supabase → **Storage**: make sure the bucket exists (`media` is created by `npm run db:setup`) and is **Public**.
+2. Supabase → **Storage → S3**: copy the **Endpoint** and **Region**, and create an **access key**.
+3. Set `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY`.
+4. Run `npm run check:setup`. It uploads, views and deletes one tiny test image.
+
+**Option B: Amazon S3.**
 
 1. **Create the bucket:** AWS → S3 → **Create bucket**, e.g. `waseem-garments-media`, region **Asia Pacific (Mumbai) `ap-south-1`**. Under *Block Public Access* untick **Block public access via new public bucket policies** and **Block public and cross-account access via any public bucket policies** (keep the two ACL boxes ticked). Leave *Object Ownership* as **ACLs disabled**.
 2. **Let shoppers see the photos:** bucket → **Permissions → Bucket policy**, paste `aws/s3-bucket-policy.json` and replace `YOUR-BUCKET-NAME`. Only the image folders become public.

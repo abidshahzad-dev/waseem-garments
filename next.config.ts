@@ -25,8 +25,9 @@ const nextConfig: NextConfig = {
     loaderFile: './src/lib/image-loader.ts',
     formats: ['image/avif', 'image/webp'],
     remotePatterns: [
-      // Product, post and banner images uploaded from the dashboard live in Supabase Storage.
-      { protocol: 'https', hostname: '*.supabase.co', pathname: '/storage/v1/object/public/**' },
+      // Product, post and banner images uploaded from the dashboard to Supabase Storage
+      // (<ref>.supabase.co or <ref>.storage.supabase.co).
+      { protocol: 'https', hostname: '**.supabase.co', pathname: '/storage/v1/object/public/**' },
       // Product, post and banner images uploaded from the dashboard to Amazon S3.
       { protocol: 'https', hostname: '*.amazonaws.com' },
       ...(s3PublicHost ? [{ protocol: 'https' as const, hostname: s3PublicHost }] : []),
