@@ -28,9 +28,9 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   aboutText:
     'Waseem Garments started at a single cutting table, making clothes for children in our neighbourhood. Parents kept coming back because the clothes lasted: seams that held, colours that stayed and sizes that grew with their kids.\n\nToday we design and stitch kidswear for boys, girls and babies from newborn to 12 years: kurta shalwar and waistcoats for Eid, everyday shirts and polos, frocks and kurtis, and warm layers for winter. We still cut in small runs, check every seam by hand and choose fabrics for how they feel in our weather.\n\nOur promise is simple: clothes that children are happy to wear and parents are happy to buy.',
   storyImage: '',
-  phone: '+92 300 0000000',
-  whatsapp: '923000000000',
-  email: 'hello@waseemgarments.com',
+  phone: '+92 349 5149924',
+  whatsapp: '+92 349 5149924',
+  email: 'saidumar8438@gmail.com',
   address: 'Shop 12, Main Bazaar, Faisalabad, Pakistan',
   openingHours: 'Mon – Sat, 10:00 am – 9:00 pm',
   instagram: 'https://instagram.com/',
