@@ -1,0 +1,153 @@
+@import 'tailwindcss';
+
+/* ------------------------------------------------------------------
+   Waseem Garments — design system v3 ("fashion house")
+   Modelled on how Pakistan's leading fashion stores present clothes:
+   a white page, black type, photography doing the talking, square
+   edges and small uppercase navigation. The brand colour is the deep
+   Waseem red of the logo (#9B0100) on white and ivory.
+   Display type: Jost. Reading type: Inter.
+   ------------------------------------------------------------------ */
+
+@theme {
+  --font-display: var(--font-jost), 'Helvetica Neue', Arial, sans-serif;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+
+  --color-paper: #ffffff;
+  --color-ink: #111111;
+  --color-ink-soft: #666666;
+  --color-line: #e6e6e6;
+  --color-stone: #f5f4f1;
+  --color-sand: #f3ebe1;
+  /* Taken from the logo */
+  --color-brand: #9b0100;
+  --color-brand-deep: #6e0000;
+  --color-brand-soft: #f7ecea;
+  --color-night: #111111;
+  --color-sun: #f3ebe1;
+  --color-accent: #c8102e;
+  --color-gold: #b08d57;
+
+  /* Supporting tints (dashboard and small accents) */
+  --color-cream: #f7f7f5;
+  --color-coral: #d0202f;
+  --color-coral-dark: #a3161f;
+  --color-mint: #bfe3d4;
+  --color-sky: #cfdcf5;
+  --color-lilac: #e2d9f3;
+  --color-blush: #f6dde2;
+  --color-peach: #f8e1d2;
+
+  --animate-marquee: marquee 40s linear infinite;
+  --animate-pop-in: fade-up 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-ken-burns: ken-burns 9s ease-out both;
+}
+
+@keyframes marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes ken-burns {
+  from { transform: scale(1.06); }
+  to { transform: scale(1); }
+}
+
+@layer base {
+  html { scroll-behavior: smooth; scroll-padding-top: 120px; -webkit-text-size-adjust: 100%; }
+  body { @apply bg-paper font-sans text-[16px] leading-relaxed text-ink antialiased; overflow-x: clip; }
+  h1, h2, h3, h4 { @apply font-display font-medium text-ink; letter-spacing: -0.01em; line-height: 1.1; }
+  img { max-width: 100%; }
+  ::selection { background: var(--color-brand); color: #fff; }
+  :focus-visible { outline: 2px solid var(--color-ink); outline-offset: 3px; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  }
+}
+
+@layer components {
+  .container-wg { @apply mx-auto w-full max-w-[1440px] px-4 sm:px-6 lg:px-10; }
+
+  /* Small uppercase label used for navigation, buttons and tile captions */
+  .caps { @apply font-display text-[13px] font-medium tracking-[0.14em] uppercase; }
+
+  .display { @apply font-display font-medium tracking-[0.02em] uppercase; line-height: 1; }
+
+  .btn {
+    @apply inline-flex h-12 items-center justify-center gap-2 px-8 font-display text-[13px] font-medium tracking-[0.14em] whitespace-nowrap uppercase transition-colors duration-200 disabled:cursor-not-allowed disabled:opacity-40;
+  }
+  .btn-primary { @apply bg-brand text-white hover:bg-brand-deep; }
+  .btn-ink { @apply bg-ink text-white hover:bg-brand; }
+  .btn-brand { @apply bg-brand text-white hover:bg-brand-deep; }
+  .btn-light { @apply border border-brand bg-paper text-brand hover:bg-brand hover:text-white; }
+  .btn-on-dark { @apply border border-white text-white hover:bg-white hover:text-ink; }
+  .btn-white { @apply bg-white text-brand hover:bg-brand-deep hover:text-white; }
+  .btn-sun { @apply bg-white text-ink hover:bg-ink hover:text-white; }
+  .btn-sm { @apply h-10 px-5; }
+
+  .card { @apply border border-line bg-paper; }
+
+  .tag { @apply inline-flex items-center px-2 py-1 font-display text-[11px] leading-none font-medium tracking-[0.1em] uppercase; }
+
+  .input {
+    @apply h-12 w-full border border-line bg-paper px-4 text-base text-ink transition placeholder:text-ink-soft/70 focus:border-ink focus:outline-none;
+  }
+  textarea.input { @apply h-auto py-3; }
+  .label { @apply mb-1.5 block text-sm font-medium text-ink; }
+
+  .chip {
+    @apply inline-flex min-h-10 items-center border border-line bg-paper px-4 text-sm text-ink transition hover:border-ink;
+  }
+  .chip-active { @apply border-ink bg-ink text-white hover:border-ink; }
+
+  .eyebrow { @apply font-display text-[13px] font-medium tracking-[0.14em] text-ink-soft uppercase; }
+
+  .link-underline { @apply underline decoration-1 underline-offset-4 transition hover:decoration-2; }
+
+  /* Long-form text for the journal and policy pages */
+  .prose-wg { @apply text-[17px] leading-[1.75] text-ink-soft; }
+  .prose-wg h2 { @apply mt-12 mb-3 text-2xl sm:text-3xl; }
+  .prose-wg h3 { @apply mt-8 mb-2 text-xl; }
+  .prose-wg p { @apply my-5; }
+  .prose-wg ul { @apply my-5 list-disc space-y-2 pl-6; }
+  .prose-wg ol { @apply my-5 list-decimal space-y-2 pl-6 marker:font-semibold; }
+  .prose-wg strong { @apply font-semibold text-ink; }
+  .prose-wg a { @apply font-medium text-ink underline underline-offset-4; }
+  .prose-wg blockquote { @apply my-8 border-l-2 border-ink pl-5 font-display text-xl leading-snug text-ink; }
+
+  /* Admin dashboard */
+  .admin-card { @apply rounded-xl border border-line bg-white p-5 shadow-sm; }
+  .admin-input { @apply w-full rounded-lg border border-line bg-white px-3 py-2.5 text-sm text-ink focus:border-ink focus:outline-none; }
+  .admin-label { @apply mb-1 block text-xs font-bold tracking-wide text-ink-soft; }
+  .admin-btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-ink px-4 py-2.5 text-sm font-bold text-white transition hover:bg-brand disabled:opacity-50;
+  }
+  .admin-btn-light {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-line bg-white px-4 py-2.5 text-sm font-bold text-ink transition hover:border-ink;
+  }
+  .admin-btn-danger {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-sm font-bold text-red-700 transition hover:bg-red-100;
+  }
+}
+
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { scrollbar-width: none; }
+
+/* Fine fabric weave behind garment sketches */
+.bg-weave {
+  background-image:
+    repeating-linear-gradient(0deg, rgb(17 17 17 / 0.03) 0 1px, transparent 1px 6px),
+    repeating-linear-gradient(90deg, rgb(17 17 17 / 0.03) 0 1px, transparent 1px 6px);
+}
+.bg-weave-light {
+  background-image:
+    repeating-linear-gradient(0deg, rgb(255 255 255 / 0.05) 0 1px, transparent 1px 6px),
+    repeating-linear-gradient(90deg, rgb(255 255 255 / 0.05) 0 1px, transparent 1px 6px);
+}
+.bg-dots {
+  background-image: radial-gradient(rgb(17 17 17 / 0.06) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
