@@ -341,6 +341,24 @@ drop policy if exists "admins read self" on public.admins;
 create policy "admins read self" on public.admins for select to authenticated using (user_id = auth.uid() or public.is_admin());
 
 -- ---------------------------------------------------------------------
+-- API access. Newer Supabase projects do not expose new tables automatically,
+-- so grant them here. Row level security above still decides which rows each role sees.
+-- ---------------------------------------------------------------------
+grant usage on schema public to anon, authenticated, service_role;
+
+grant all on all tables    in schema public to service_role;
+grant all on all sequences in schema public to service_role;
+
+grant select, insert, update, delete on all tables in schema public to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
+
+grant select on public.categories, public.products, public.product_variants, public.posts, public.site_settings to anon;
+
+grant execute on function public.is_admin() to anon, authenticated, service_role;
+revoke execute on function public.place_order(jsonb, jsonb) from public, anon, authenticated;
+grant execute on function public.place_order(jsonb, jsonb) to service_role;
+
+-- ---------------------------------------------------------------------
 -- Storage bucket for product, post and banner images
 -- ---------------------------------------------------------------------
 insert into storage.buckets (id, name, public)
