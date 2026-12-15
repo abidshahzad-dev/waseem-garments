@@ -5,7 +5,7 @@ import { createUpload, isS3Configured, UPLOAD_FOLDERS, UPLOAD_MAX_BYTES, UPLOAD_
 
 const uploadSchema = z.object({
   folder: z.enum(UPLOAD_FOLDERS),
-  contentType: z.string().refine((t) => t in UPLOAD_TYPES, 'Use a JPG, PNG, WebP, AVIF or GIF image'),
+  contentType: z.string().refine((t) => Object.hasOwn(UPLOAD_TYPES, t), 'Use a JPG, PNG, WebP, AVIF or GIF image'),
   size: z.number().int().positive().max(UPLOAD_MAX_BYTES, 'Images must be 5 MB or smaller'),
 });
 

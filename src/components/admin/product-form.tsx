@@ -2,33 +2,25 @@
 
 import { ArrowLeft, Plus, Trash2, Wand2 } from 'lucide-react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { saveProduct, type ProductInput } from '@/app/admin/actions/products';
 import { GarmentArt } from '@/components/brand/garment-art';
 import { cn, slugify } from '@/lib/format';
 import { DEPARTMENTS, GARMENT_ARTS, SEASONS, type Category, type GarmentArt as Art, type Product } from '@/lib/types';
 import { isOpenDepartment } from '@/lib/store-config';
+import type { SizePreset } from '@/lib/sizes';
 import { ImagesUploader } from './image-uploader';
 
-type VariantRow = { id?: string; size: string; color: string; color_hex: string; sku: string; price: string; stock: string };
+type VariantRow = { id?: string; size: string; color: string; color_hex: string; sku: string; price: string; stock: string; original_stock?: number };
 
 const ARTS = GARMENT_ARTS;
-const PRESET_SIZES = {
-  'Kids 2–12': '2Y, 3Y, 4Y, 5Y, 6Y, 8Y, 10Y, 12Y',
-  'Big kids': '6Y, 8Y, 10Y, 12Y, 14Y',
-  Toddler: '6-12M, 12-18M, 18-24M, 2Y, 3Y',
-  Baby: '0-3M, 3-6M, 6-12M, 12-18M, 18-24M',
-  Women: 'XS, S, M, L, XL',
-  Men: 'S, M, L, XL, XXL',
-  'Waist (in)': '28, 30, 32, 34, 36',
-};
-
-export function ProductForm({ product, categories }: { product?: Product; categories: Category[] }) {
+export function ProductForm({ product, categories, sizePresets }: { product?: Product; categories: Category[]; sizePresets: SizePreset[] }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState('');
-  const [saved, setSaved] = useState('');
+  // After a save the page reloads the form (fresh ids and stock); ?saved shows the confirmation.
+  const [saved, setSaved] = useState(useSearchParams().has('saved') ? 'Saved ✓' : '');
 
   const [name, setName] = useState(product?.name ?? '');
   const [slug, setSlug] = useState(product?.slug ?? '');
@@ -57,12 +49,13 @@ export function ProductForm({ product, categories }: { product?: Product; catego
       sku: v.sku ?? '',
       price: v.price === null ? '' : String(v.price),
       stock: String(v.stock),
+      original_stock: v.stock,
     })),
   );
 
   // Variant generator
   const [genColors, setGenColors] = useState('Pink:#FFB5C8, Sky Blue:#8EC5FF');
-  const [genSizes, setGenSizes] = useState(PRESET_SIZES.Women);
+  const [genSizes, setGenSizes] = useState(sizePresets[0]?.sizes.join(', ') ?? '');
   const [genStock, setGenStock] = useState('10');
 
   const generate = () => {
@@ -120,6 +113,7 @@ export function ProductForm({ product, categories }: { product?: Product; catego
         sku: v.sku || null,
         price: toNum(v.price),
         stock: Number(v.stock) || 0,
+        original_stock: v.original_stock ?? null,
       })),
     };
     if (!Number.isFinite(payload.price) || price.trim() === '') return setError('Enter a valid price');
@@ -130,8 +124,8 @@ export function ProductForm({ product, categories }: { product?: Product; catego
         return;
       }
       setSaved('Saved ✓');
-      if (!product && res.id) router.replace(`/admin/products/${res.id}`);
-      else router.refresh();
+      router.replace(`/admin/products/${res.id ?? product?.id}?saved=1`);
+      router.refresh();
     });
   };
 
@@ -226,12 +220,15 @@ export function ProductForm({ product, categories }: { product?: Product; catego
                 <div>
                   <label className="admin-label">Sizes (comma separated)</label>
                   <input className="admin-input" value={genSizes} onChange={(e) => setGenSizes(e.target.value)} />
-                  <div className="mt-1 flex gap-2">
-                    {Object.entries(PRESET_SIZES).map(([label, list]) => (
-                      <button key={label} type="button" onClick={() => setGenSizes(list)} className="text-xs font-bold text-coral underline">
-                        {label}
+                  <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1">
+                    {sizePresets.map((p) => (
+                      <button key={p.label} type="button" onClick={() => setGenSizes(p.sizes.join(', '))} className="text-xs font-bold text-brand underline" title={p.sizes.join(', ')}>
+                        {p.label}
                       </button>
                     ))}
+                    <Link href="/admin/settings#sizes" className="text-xs text-ink-soft underline">
+                      Edit size options
+                    </Link>
                   </div>
                 </div>
                 <div>
@@ -267,7 +264,7 @@ export function ProductForm({ product, categories }: { product?: Product; catego
                         <input type="color" className="h-10 w-14 cursor-pointer rounded-lg border border-line" value={v.color_hex} onChange={(e) => updateVariant(i, { color_hex: e.target.value.toUpperCase() })} />
                       </td>
                       <td className="py-2 pr-2">
-                        <input className="admin-input w-24" value={v.size} onChange={(e) => updateVariant(i, { size: e.target.value })} />
+                        <input className="admin-input w-36" list="size-options" placeholder="e.g. S (4-5Y)" value={v.size} onChange={(e) => updateVariant(i, { size: e.target.value })} />
                       </td>
                       <td className="py-2 pr-2">
                         <input className="admin-input w-32" value={v.sku} onChange={(e) => updateVariant(i, { sku: e.target.value })} />
@@ -293,6 +290,11 @@ export function ProductForm({ product, categories }: { product?: Product; catego
                   ))}
                 </tbody>
               </table>
+              <datalist id="size-options">
+                {[...new Set(sizePresets.flatMap((p) => p.sizes))].map((s) => (
+                  <option key={s} value={s} />
+                ))}
+              </datalist>
             </div>
             <button
               type="button"

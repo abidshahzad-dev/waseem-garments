@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { Markdown } from '@/components/blog/markdown';
 import { InfoPage } from '@/components/store/info-page';
 import { getSettings } from '@/lib/catalog';
 
@@ -9,6 +10,10 @@ export default async function PrivacyPage() {
   const s = await getSettings();
   return (
     <InfoPage eyebrow="Your data" title="Privacy policy" tone="stone">
+      {s.pagePrivacy.trim() ? (
+        <Markdown content={s.pagePrivacy} />
+      ) : (
+        <>
       <p>We only collect what we need to deliver your order and look after you as a customer.</p>
       <h2>What we collect</h2>
       <ul>
@@ -27,6 +32,8 @@ export default async function PrivacyPage() {
       <p>Your bag and wishlist are saved in your own browser, not on our servers.</p>
       <h2>Contact</h2>
       <p>To see or delete your data, email us at {s.email}.</p>
+        </>
+      )}
     </InfoPage>
   );
 }

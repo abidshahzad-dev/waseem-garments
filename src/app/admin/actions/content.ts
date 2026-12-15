@@ -23,7 +23,7 @@ export async function saveCategory(input: z.infer<typeof categorySchema>): Promi
     const parsed = categorySchema.safeParse(input);
     if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? 'Check the form' };
     const { id, ...row } = parsed.data;
-    const values = { ...row, slug: slugify(row.slug || row.name), image_url: row.image_url || null, description: row.description || null };
+    const values = { ...row, slug: slugify(row.slug || row.name) || `category-${crypto.randomUUID().slice(0, 8)}`, image_url: row.image_url || null, description: row.description || null };
     const { error } = id ? await supabase.from('categories').update(values).eq('id', id) : await supabase.from('categories').insert(values);
     if (error) throw error;
     revalidatePath('/', 'layout');
@@ -70,7 +70,7 @@ export async function savePost(input: z.infer<typeof postSchema>): Promise<Actio
       const existing = id ? (await supabase.from('posts').select('published_at').eq('id', id).maybeSingle()).data : null;
       publishedAt = existing?.published_at ?? new Date().toISOString();
     }
-    const values = { ...row, slug: slugify(row.slug || row.title), cover_image: row.cover_image || null, published_at: publishedAt };
+    const values = { ...row, slug: slugify(row.slug || row.title) || `post-${crypto.randomUUID().slice(0, 8)}`, cover_image: row.cover_image || null, published_at: publishedAt };
 
     if (id) {
       const { error } = await supabase.from('posts').update(values).eq('id', id);
@@ -135,11 +135,13 @@ export async function saveSettings(input: Record<string, string | number>): Prom
       const value = input[key];
       if (value === undefined) continue;
       if (typeof DEFAULT_SETTINGS[key] === 'number') {
+        if (String(value).trim() === '') return { ok: false, error: `Please fill in every number field (${key} is empty).` };
         const n = Number(value);
         if (!Number.isFinite(n) || n < 0) return { ok: false, error: `${key} must be a positive number` };
         data[key] = n;
       } else {
-        data[key] = String(value).slice(0, 4000);
+        const long = key.startsWith('page') || key === 'faqText' || key === 'sizePresets';
+        data[key] = String(value).slice(0, long ? 20000 : 4000);
       }
     }
     const { error } = await supabase.from('site_settings').upsert({ id: 1, data });

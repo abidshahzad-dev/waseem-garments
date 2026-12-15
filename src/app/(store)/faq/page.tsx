@@ -14,7 +14,7 @@ export const revalidate = 60;
 
 export default async function FaqPage() {
   const s = await getSettings();
-  const faqs: [string, string][] = [
+  const builtIn: [string, string][] = [
     ['Do you offer cash on delivery?', 'Yes. Cash on delivery is available across Pakistan, and you can also pay by bank transfer at checkout.'],
     ['How much is delivery and how long does it take?', `Delivery costs ${formatPrice(s.shippingFee, s.currency)} and is free on orders over ${formatPrice(s.freeShippingOver, s.currency)}. Most orders arrive in 2–5 working days; remote areas can take a little longer.`],
     ['How do I find my size?', 'Every product page links to our size guide, with separate charts for kids (2–12 years) and babies (0–24 months). Go by your child’s height rather than age, and if they are between sizes, choose the bigger one so it lasts longer.'],
@@ -24,6 +24,14 @@ export default async function FaqPage() {
     ['How do I track my order?', 'Use the Track Order page with your order number and phone number, or message us on WhatsApp.'],
     ['Do you take bulk or corporate orders?', 'Yes — for events, uniforms, schools and retailers. Contact us with the styles and quantities you need.'],
   ];
+  // Dashboard -> Site settings -> FAQs: blocks separated by an empty line, first line is the question.
+  const custom = s.faqText
+    .replace(/\r\n/g, '\n')
+    .split(/\n\s*\n/)
+    .map((block) => block.trim().split('\n'))
+    .filter((lines) => lines.length > 1 && lines[0].trim())
+    .map((lines): [string, string] => [lines[0].trim(), lines.slice(1).join(' ').trim()]);
+  const faqs = custom.length ? custom : builtIn;
 
   return (
     <>

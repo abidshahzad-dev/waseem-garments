@@ -3,7 +3,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { PageHero } from '@/components/brand/decor';
 import { getSettings } from '@/lib/catalog';
-import { BRAND_PHOTOS } from '@/lib/stock-photos';
+import { photo } from '@/lib/settings';
 
 export const metadata: Metadata = {
   title: 'About us — our story',
@@ -29,7 +29,7 @@ export default async function AboutPage() {
 
       <section className="container-wg grid items-center gap-12 py-16 sm:py-24 lg:grid-cols-2 lg:gap-20">
         <div className="relative aspect-[4/5] overflow-hidden bg-sand">
-          <Image src={settings.storyImage || BRAND_PHOTOS.story} alt="Inside a Waseem Garments store" fill sizes="(min-width:1024px) 45vw, 100vw" className="object-cover" />
+          <Image src={photo(settings, 'storyImage')} alt="Inside a Waseem Garments store" fill sizes="(min-width:1024px) 45vw, 100vw" className="object-cover" />
         </div>
         <div>
           <h2 className="text-[1.9rem] sm:text-[2.6rem]">{settings.aboutTitle}</h2>

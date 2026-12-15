@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import { Logo } from '@/components/brand/logo';
 import { cn } from '@/lib/format';
+import { photo as settingsPhoto } from '@/lib/settings';
 import { BRAND_PHOTOS } from '@/lib/stock-photos';
 import { isOpenDepartment } from '@/lib/store-config';
 import type { Category, SiteSettings } from '@/lib/types';
@@ -19,6 +20,8 @@ interface MenuGroup {
   /** Hidden until this department is open (see store-config.ts). */
   opens: string[];
   photo: string;
+  /** Site settings field that replaces the photo when one is uploaded. */
+  photoKey?: 'menuBoysImage' | 'menuGirlsImage' | 'menuBabyImage';
   /** Category slugs shown in this menu; all categories when empty. */
   categories?: string[];
   edits: { label: string; href: string }[];
@@ -31,6 +34,7 @@ const ALL_GROUPS: MenuGroup[] = [
     department: 'boys',
     opens: ['boys'],
     photo: BRAND_PHOTOS.menuBoys,
+    photoKey: 'menuBoysImage',
     categories: ['eastern', 'shirts-polos', 't-shirts', 'jeans-trousers', 'co-ords', 'jackets-hoodies', 'sweaters'],
     edits: [
       { label: 'New arrivals', href: '/shop?department=boys&sort=new' },
@@ -47,6 +51,7 @@ const ALL_GROUPS: MenuGroup[] = [
     department: 'girls',
     opens: ['girls'],
     photo: BRAND_PHOTOS.menuGirls,
+    photoKey: 'menuGirlsImage',
     categories: ['eastern', 'frocks', 'co-ords', 't-shirts', 'jeans-trousers', 'jackets-hoodies', 'sweaters'],
     edits: [
       { label: 'New arrivals', href: '/shop?department=girls&sort=new' },
@@ -62,6 +67,7 @@ const ALL_GROUPS: MenuGroup[] = [
     department: 'baby',
     opens: ['baby'],
     photo: BRAND_PHOTOS.menuBaby,
+    photoKey: 'menuBabyImage',
     categories: ['babywear'],
     edits: [
       { label: 'Newborn essentials', href: '/shop?department=baby&season=summer' },
@@ -149,6 +155,7 @@ export function SiteHeader({ settings, categories }: { settings: SiteSettings; c
   };
 
   const activeGroup = GROUPS.find((g) => g.label === mega);
+  const activePhoto = activeGroup ? (activeGroup.photoKey ? settingsPhoto(settings, activeGroup.photoKey) : activeGroup.photo) : '';
   const iconBtn = 'relative flex h-11 w-11 items-center justify-center transition hover:opacity-60';
 
   return (
@@ -252,8 +259,8 @@ export function SiteHeader({ settings, categories }: { settings: SiteSettings; c
                 </ul>
               </div>
               <Link href={activeGroup.href} className="group relative block min-h-72 overflow-hidden bg-stone">
-                {activeGroup.photo && (
-                  <Image src={activeGroup.photo} alt={`${activeGroup.label} clothing`} fill sizes="30vw" className="object-cover transition duration-700 group-hover:scale-105" />
+                {activePhoto && (
+                  <Image src={activePhoto} alt={`${activeGroup.label} clothing`} fill sizes="30vw" className="object-cover transition duration-700 group-hover:scale-105" />
                 )}
                 <div className="absolute inset-0 bg-gradient-to-t from-black/55 to-transparent" />
                 <span className="caps absolute inset-x-0 bottom-5 text-center text-white underline-offset-4 group-hover:underline">Shop {activeGroup.label}</span>

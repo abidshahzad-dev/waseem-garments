@@ -7,12 +7,16 @@ import { formatPrice } from '@/lib/format';
 import type { Order } from '@/lib/types';
 
 const DAYS = 14;
+// Pakistan time (UTC+5, no daylight saving), so late-night orders count on the right day on Vercel's UTC servers.
+const PK_OFFSET = 5 * 3_600_000;
+const pkDay = (iso: string | number | Date) => new Date(new Date(iso).getTime() + PK_OFFSET).toISOString().slice(0, 10);
 
 export default async function AdminOverview() {
   const { supabase } = await requireAdmin();
-  const since = new Date(Date.now() - (DAYS - 1) * 86_400_000);
-  since.setHours(0, 0, 0, 0);
-  const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+  const todayPk = new Date(Date.now() + PK_OFFSET);
+  // Midnight Pakistan time, DAYS - 1 days ago (as a UTC instant).
+  const since = new Date(Date.UTC(todayPk.getUTCFullYear(), todayPk.getUTCMonth(), todayPk.getUTCDate() - (DAYS - 1)) - PK_OFFSET);
+  const monthStart = new Date(Date.UTC(todayPk.getUTCFullYear(), todayPk.getUTCMonth(), 1) - PK_OFFSET);
 
   const [recent, windowOrders, monthOrders, products, lowStock, unread, orderCount] = await Promise.all([
     supabase.from('orders').select('*').order('created_at', { ascending: false }).limit(8),
@@ -27,9 +31,9 @@ export default async function AdminOverview() {
   const monthRevenue = (monthOrders.data ?? []).reduce((s, o) => s + Number(o.total), 0);
   const days = Array.from({ length: DAYS }, (_, i) => {
     const d = new Date(since.getTime() + i * 86_400_000);
-    const key = d.toDateString();
-    const list = (windowOrders.data ?? []).filter((o) => new Date(o.created_at).toDateString() === key);
-    return { label: d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }), total: list.reduce((s, o) => s + Number(o.total), 0), count: list.length };
+    const key = pkDay(d);
+    const list = (windowOrders.data ?? []).filter((o) => pkDay(o.created_at) === key);
+    return { label: new Date(d.getTime() + PK_OFFSET).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }), total: list.reduce((s, o) => s + Number(o.total), 0), count: list.length };
   });
   const maxDay = Math.max(...days.map((d) => d.total), 1);
 

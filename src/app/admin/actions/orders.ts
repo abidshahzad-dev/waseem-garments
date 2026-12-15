@@ -19,7 +19,10 @@ export async function updateOrder(input: z.infer<typeof updateSchema>): Promise<
       .from('orders')
       .update({ status: data.status, payment_status: data.payment_status, admin_note: data.admin_note || null })
       .eq('id', data.id);
-    if (error) throw error;
+    if (error) {
+      if (error.message.includes('OUT_OF_STOCK')) return { ok: false, error: 'Some items in this order have sold out since it was cancelled, so it cannot be re-opened. Add stock first, or place a new order.' };
+      throw error;
+    }
     revalidatePath('/admin', 'layout');
     revalidatePath('/', 'layout'); // stock may change when an order is cancelled
     return { ok: true, message: 'Order updated' };
@@ -31,9 +34,16 @@ export async function updateOrder(input: z.infer<typeof updateSchema>): Promise<
 export async function deleteOrder(id: string): Promise<ActionResult> {
   try {
     const { supabase } = await requireAdmin();
-    const { error } = await supabase.from('orders').delete().eq('id', z.string().uuid().parse(id));
+    const orderId = z.string().uuid().parse(id);
+    // Deleting skips the restock trigger, so open orders must be cancelled first (that puts the stock back).
+    const { data: order } = await supabase.from('orders').select('status').eq('id', orderId).maybeSingle();
+    if (order && !['cancelled', 'delivered'].includes(order.status)) {
+      return { ok: false, error: 'Cancel this order first (that puts its items back in stock), then delete it.' };
+    }
+    const { error } = await supabase.from('orders').delete().eq('id', orderId);
     if (error) throw error;
     revalidatePath('/admin', 'layout');
+    revalidatePath('/', 'layout');
     return { ok: true };
   } catch (e) {
     return actionError(e);

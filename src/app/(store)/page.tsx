@@ -9,9 +9,9 @@ import { ProductRail } from '@/components/home/product-rail';
 import { tint } from '@/components/product/product-image';
 import { getCategories, getPosts, getProducts, getSettings, matchesDepartment } from '@/lib/catalog';
 import { formatPrice } from '@/lib/format';
-import { BRAND_PHOTOS } from '@/lib/stock-photos';
+import { photo } from '@/lib/settings';
 import { isOpenDepartment } from '@/lib/store-config';
-import type { GarmentArt as Art, Product } from '@/lib/types';
+import type { GarmentArt as Art, Product, SiteSettings } from '@/lib/types';
 
 export const revalidate = 60;
 
@@ -31,13 +31,15 @@ const CATEGORY_ART: Record<string, { art: Art; color: string }> = {
   babywear: { art: 'romper', color: '#F6D58E' },
 };
 
-const DEPARTMENTS = [
-  { dept: 'boys', label: 'Boys', text: 'Kurta shalwar, shirts, jeans & jackets · 2–12 years', href: '/collections/boys', photo: BRAND_PHOTOS.deptBoys },
-  { dept: 'girls', label: 'Girls', text: 'Kurtis, frocks, gharara sets & knits · 2–12 years', href: '/collections/girls', photo: BRAND_PHOTOS.deptGirls },
-  { dept: 'baby', label: 'Baby', text: 'First kurtas, rompers & knits · 0–24 months', href: '/collections/baby', photo: BRAND_PHOTOS.deptBaby },
-  { dept: 'women', label: 'Women', text: 'Co-ords, kurtas, dresses & coats', href: '/collections/women', photo: BRAND_PHOTOS.deptWomen },
-  { dept: 'men', label: 'Men', text: 'Kurta shalwar, shirts & blazers', href: '/collections/men', photo: BRAND_PHOTOS.deptMen },
-].filter((d) => isOpenDepartment(d.dept));
+/** Department tiles. Text and photos come from Dashboard -> Site settings -> Home page. */
+const departmentsFor = (s: SiteSettings) =>
+  [
+    { dept: 'boys', label: 'Boys', text: s.deptBoysText, href: '/collections/boys', photo: photo(s, 'deptBoysImage') },
+    { dept: 'girls', label: 'Girls', text: s.deptGirlsText, href: '/collections/girls', photo: photo(s, 'deptGirlsImage') },
+    { dept: 'baby', label: 'Baby', text: s.deptBabyText, href: '/collections/baby', photo: photo(s, 'deptBabyImage') },
+    { dept: 'women', label: 'Women', text: s.deptWomenText, href: '/collections/women', photo: photo(s, 'deptWomenImage') },
+    { dept: 'men', label: 'Men', text: s.deptMenText, href: '/collections/men', photo: photo(s, 'deptMenImage') },
+  ].filter((d) => isOpenDepartment(d.dept) && d.photo);
 
 /** Boys spotlight: the sub-groups shown as tabs. */
 const BOYS_GROUPS = [
@@ -45,12 +47,6 @@ const BOYS_GROUPS = [
   { label: 'Shirts & tees', categories: ['shirts-polos', 't-shirts', 'co-ords'] },
   { label: 'Jeans & shorts', categories: ['jeans-trousers'] },
   { label: 'Winter layers', categories: ['jackets-hoodies', 'sweaters'] },
-];
-
-const BOYS_AGES = [
-  { label: '2–4 years', text: 'Soft waists, easy snaps, room to grow', size: '3Y' },
-  { label: '5–8 years', text: 'Matching-Abbu kurtas, polos & jeans', size: '6Y' },
-  { label: '9–12 years', text: 'Sharper cuts, Oxford shirts & puffers', size: '10Y' },
 ];
 
 const newest = (list: Product[]) => [...list].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 10);
@@ -68,6 +64,18 @@ export default async function HomePage() {
     }))
     .filter((s) => s.title.trim());
 
+  const DEPARTMENTS = departmentsFor(settings);
+  const BOYS_AGES = ([1, 2, 3] as const)
+    .map((n) => ({ label: settings[`boysAge${n}Label`], text: settings[`boysAge${n}Text`], size: settings[`boysAge${n}Size`] }))
+    .filter((a) => a.label.trim());
+  const fill = (text: string) =>
+    text.replaceAll('{free}', formatPrice(settings.freeShippingOver, settings.currency)).replaceAll('{fee}', formatPrice(settings.shippingFee, settings.currency)).replaceAll('{hours}', settings.openingHours);
+  const services = [
+    { Icon: Wallet, title: settings.service1Title, text: fill(settings.service1Text) },
+    { Icon: Truck, title: settings.service2Title, text: fill(settings.service2Text) },
+    { Icon: RefreshCcw, title: settings.service3Title, text: fill(settings.service3Text) },
+    { Icon: MessageCircle, title: settings.service4Title, text: fill(settings.service4Text) },
+  ];
   const of = (dept: string) => newest(products.filter((p) => matchesDepartment(p, dept)));
   const winter = products.filter((p) => p.season === 'winter');
   const boys = products.filter((p) => p.department === 'boys');
@@ -106,8 +114,8 @@ export default async function HomePage() {
       </section>
 
       <ProductRail
-        title="New arrivals"
-        text="Fresh from our cutting tables. New styles every week, in small runs."
+        title={settings.newInTitle}
+        text={settings.newInText || undefined}
         currency={settings.currency}
         tabs={DEPARTMENTS.map((d) => ({ label: d.label, href: `/shop?department=${d.dept}&sort=new`, products: of(d.dept) })).filter((t) => t.products.length > 0)}
       />
@@ -117,26 +125,24 @@ export default async function HomePage() {
         <section className="bg-stone py-14 sm:py-20" aria-labelledby="boys-heading">
           <div className="container-wg grid items-center gap-8 lg:grid-cols-[1fr_1.1fr] lg:gap-14">
             <div className="relative aspect-[4/5] overflow-hidden sm:aspect-[5/4] lg:aspect-[4/5]">
-              <Image src={BRAND_PHOTOS.boysSpotlight} alt="Boy in a white shirt" fill sizes="(min-width:1024px) 45vw, 100vw" className="object-cover" />
+              <Image src={photo(settings, 'boysImage')} alt={settings.boysTitle} fill sizes="(min-width:1024px) 45vw, 100vw" className="object-cover" />
             </div>
             <div className="text-center lg:text-left">
-              <p className="caps text-ink-soft">The boys shop · 2–12 years</p>
+              {settings.boysEyebrow && <p className="caps text-ink-soft">{settings.boysEyebrow}</p>}
               <h2 id="boys-heading" className="display mt-3 text-[2.2rem] sm:text-5xl">
-                Everything for boys under 12
+                {settings.boysTitle}
               </h2>
-              <p className="mt-5 max-w-lg text-ink-soft max-lg:mx-auto">
-                From Eid kurta shalwar and waistcoat sets to school-day polos, adjustable-waist jeans and warm puffers. Cut for how boys actually move: knees reinforced, collars soft, waists that stay up.
-              </p>
-              <div className="mt-8 grid gap-3 sm:grid-cols-3">
+              <p className="mt-5 max-w-lg text-ink-soft max-lg:mx-auto">{settings.boysText}</p>
+              <div className={`mt-8 grid gap-3 ${BOYS_AGES.length === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
                 {BOYS_AGES.map((a) => (
-                  <Link key={a.label} href={`/shop?department=boys&size=${a.size}`} className="group border border-line bg-paper p-4 text-left transition hover:border-ink">
+                  <Link key={a.label} href={a.size ? `/shop?department=boys&size=${encodeURIComponent(a.size)}` : '/shop?department=boys'} className="group border border-line bg-paper p-4 text-left transition hover:border-ink">
                     <span className="caps block">{a.label}</span>
                     <span className="mt-1 block text-sm text-ink-soft">{a.text}</span>
                   </Link>
                 ))}
               </div>
               <Link href="/collections/boys" className="btn btn-primary mt-8">
-                Shop all boys
+                {settings.boysButton}
               </Link>
             </div>
           </div>
@@ -147,7 +153,7 @@ export default async function HomePage() {
       {/* Categories */}
       <section className="container-wg pb-6" aria-labelledby="cat-heading">
         <h2 id="cat-heading" className="mb-8 text-center text-[1.75rem] sm:text-4xl">
-          Shop by category
+          {settings.categoriesTitle}
         </h2>
         <div className="no-scrollbar -mx-4 flex snap-x gap-4 overflow-x-auto px-4 sm:mx-0 sm:grid sm:grid-cols-5 sm:gap-5 sm:px-0 lg:grid-cols-9">
           {categories.map((c) => {
@@ -170,18 +176,8 @@ export default async function HomePage() {
 
       {/* Seasons */}
       <section className="container-wg grid gap-4 pt-14 sm:pt-20 md:grid-cols-2 md:gap-5" aria-label="Seasonal edits">
-        <SeasonBanner
-          href="/collections/winter"
-          title="Winter edit"
-          text="Puffers, fleece hoodies, soft knits and khaddar."
-          photo={BRAND_PHOTOS.seasonWinter}
-        />
-        <SeasonBanner
-          href="/collections/summer"
-          title="Summer edit"
-          text="Lawn kurtis, cotton kurta pajama, polos and shorts."
-          photo={BRAND_PHOTOS.seasonSummer}
-        />
+        <SeasonBanner href={settings.winterLink} title={settings.winterTitle} text={settings.winterText} photo={photo(settings, 'winterImage')} />
+        <SeasonBanner href={settings.summerLink} title={settings.summerTitle} text={settings.summerText} photo={photo(settings, 'summerImage')} />
       </section>
 
       {winter.length > 0 && (
@@ -193,17 +189,15 @@ export default async function HomePage() {
         <div className="bg-weave-light absolute inset-0" />
         <div className="container-wg relative grid items-center gap-8 py-16 md:grid-cols-2 md:py-24">
           <div className="text-center md:text-left">
-            <p className="caps text-white/70">Eid · Mehndi · Wedding season</p>
-            <h2 className="display mt-4 text-[2.6rem] text-white sm:text-6xl">The Eid edit</h2>
-            <p className="mt-5 max-w-md text-white/80 max-md:mx-auto">
-              Kurta shalwar and waistcoat sets for boys, gharara suits and festive frocks for girls, and soft first-Eid kurtas for babies. Matching outfits for brothers and sisters, lined so they stay comfortable all day.
-            </p>
-            <Link href="/collections/festive" className="btn btn-white mt-8">
-              Shop Eid wear
+            {settings.festiveEyebrow && <p className="caps text-white/70">{settings.festiveEyebrow}</p>}
+            <h2 className="display mt-4 text-[2.6rem] text-white sm:text-6xl">{settings.festiveTitle}</h2>
+            <p className="mt-5 max-w-md text-white/80 max-md:mx-auto">{settings.festiveText}</p>
+            <Link href={settings.festiveLink} className="btn btn-white mt-8">
+              {settings.festiveButton}
             </Link>
           </div>
           <div className="relative mx-auto aspect-[4/5] w-full max-w-md overflow-hidden">
-            <Image src={BRAND_PHOTOS.festive} alt="Boy in festive kurta with flower garlands" fill sizes="(min-width:768px) 40vw, 90vw" className="object-cover" />
+            <Image src={photo(settings, 'festiveImage')} alt={settings.festiveTitle} fill sizes="(min-width:768px) 40vw, 90vw" className="object-cover" />
           </div>
         </div>
       </section>
@@ -219,7 +213,7 @@ export default async function HomePage() {
             <h2 id="journal-heading" className="text-[1.75rem] sm:text-4xl">
               The journal
             </h2>
-            <p className="mt-3 max-w-xl text-ink-soft">Eid outfit guides, sizing tips and how to dress kids for every season.</p>
+            {settings.journalText && <p className="mt-3 max-w-xl text-ink-soft">{settings.journalText}</p>}
           </div>
           <div className="grid gap-x-5 gap-y-10 md:grid-cols-3">
             {posts.slice(0, 3).map((post, i) => (
@@ -231,12 +225,7 @@ export default async function HomePage() {
 
       {/* Services */}
       <section className="container-wg mt-16 grid grid-cols-2 border-y border-line lg:grid-cols-4" aria-label="Our services">
-        {[
-          { Icon: Wallet, title: 'Cash on delivery', text: 'Pay when it arrives, anywhere in Pakistan.' },
-          { Icon: Truck, title: 'Nationwide delivery', text: `Free over ${formatPrice(settings.freeShippingOver, settings.currency)}. 2–5 working days.` },
-          { Icon: RefreshCcw, title: '7-day exchange', text: 'Wrong size? Swap it within a week.' },
-          { Icon: MessageCircle, title: 'Help on WhatsApp', text: settings.openingHours },
-        ].map(({ Icon, title, text }, i) => (
+        {services.map(({ Icon, title, text }, i) => (
           <div key={title} className={`flex flex-col items-center px-4 py-10 text-center ${i % 2 ? '' : 'border-r border-line'} ${i === 1 ? 'lg:border-r' : ''} ${i < 2 ? 'max-lg:border-b' : ''}`}>
             <Icon className="h-6 w-6" strokeWidth={1.4} />
             <h3 className="caps mt-4">{title}</h3>
@@ -249,6 +238,7 @@ export default async function HomePage() {
 }
 
 function SeasonBanner({ href, title, text, photo }: { href: string; title: string; text: string; photo: string }) {
+  if (!title.trim() || !photo) return null;
   return (
     <Link href={href} className="group relative block aspect-[5/4] overflow-hidden bg-stone sm:aspect-[4/3]">
       <Image src={photo} alt="" fill sizes="(min-width:768px) 50vw, 100vw" className="object-cover transition duration-1000 group-hover:scale-105" />

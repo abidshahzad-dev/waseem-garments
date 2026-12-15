@@ -51,12 +51,18 @@ export async function addAdmin(input: z.infer<typeof newAdminSchema>): Promise<A
     const email = parsed.data.email.toLowerCase();
 
     let userId: string | undefined;
+    let existed = false;
     const created = await service.auth.admin.createUser({ email, password: parsed.data.password, email_confirm: true });
     if (created.error) {
-      // Already registered? Find the existing user and just grant access.
-      const { data: list } = await service.auth.admin.listUsers({ perPage: 1000 });
-      userId = list?.users.find((u) => u.email?.toLowerCase() === email)?.id;
+      // Already registered? Find the existing user and just grant access (their password is not changed).
+      if (!/already|registered|exists/i.test(created.error.message)) throw created.error;
+      for (let page = 1; page <= 20 && !userId; page++) {
+        const { data: list } = await service.auth.admin.listUsers({ page, perPage: 1000 });
+        userId = list?.users.find((u) => u.email?.toLowerCase() === email)?.id;
+        if (!list || list.users.length < 1000) break;
+      }
       if (!userId) throw created.error;
+      existed = true;
     } else {
       userId = created.data.user.id;
     }
@@ -64,7 +70,12 @@ export async function addAdmin(input: z.infer<typeof newAdminSchema>): Promise<A
     const { error } = await service.from('admins').upsert({ user_id: userId, email });
     if (error) throw error;
     revalidatePath('/admin/team');
-    return { ok: true, message: `${email} can now sign in to the dashboard.` };
+    return {
+      ok: true,
+      message: existed
+        ? `${email} already had an account, so its password was not changed. They can sign in with their existing password.`
+        : `${email} can now sign in to the dashboard.`,
+    };
   } catch (e) {
     return actionError(e);
   }
@@ -75,7 +86,10 @@ export async function removeAdmin(userId: string): Promise<ActionResult> {
     const { user } = await requireAdmin();
     if (userId === user.id) return { ok: false, error: 'You cannot remove your own access.' };
     if (!hasServiceRole()) return { ok: false, error: 'SUPABASE_SERVICE_ROLE_KEY is needed to manage the team.' };
-    const { error } = await createServiceClient().from('admins').delete().eq('user_id', z.string().uuid().parse(userId));
+    const service = createServiceClient();
+    const { count } = await service.from('admins').select('user_id', { count: 'exact', head: true });
+    if ((count ?? 0) <= 1) return { ok: false, error: 'The shop needs at least one admin.' };
+    const { error } = await service.from('admins').delete().eq('user_id', z.string().uuid().parse(userId));
     if (error) throw error;
     revalidatePath('/admin/team');
     return { ok: true };

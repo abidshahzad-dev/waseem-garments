@@ -182,6 +182,75 @@ export interface SiteSettings {
   freeShippingOver: number;
   bankDetails: string;
   currency: string;
+
+  /** Size presets for the product form, one per line: "Name: size, size, size". */
+  sizePresets: string;
+
+  /** Home page sections (text and photos). Empty photo fields use the sample photos. */
+  newInTitle: string;
+  newInText: string;
+  deptBoysImage: string;
+  deptBoysText: string;
+  deptGirlsImage: string;
+  deptGirlsText: string;
+  deptBabyImage: string;
+  deptBabyText: string;
+  deptWomenImage: string;
+  deptWomenText: string;
+  deptMenImage: string;
+  deptMenText: string;
+  boysEyebrow: string;
+  boysTitle: string;
+  boysText: string;
+  boysImage: string;
+  boysButton: string;
+  boysAge1Label: string;
+  boysAge1Text: string;
+  boysAge1Size: string;
+  boysAge2Label: string;
+  boysAge2Text: string;
+  boysAge2Size: string;
+  boysAge3Label: string;
+  boysAge3Text: string;
+  boysAge3Size: string;
+  categoriesTitle: string;
+  winterTitle: string;
+  winterText: string;
+  winterImage: string;
+  winterLink: string;
+  summerTitle: string;
+  summerText: string;
+  summerImage: string;
+  summerLink: string;
+  festiveEyebrow: string;
+  festiveTitle: string;
+  festiveText: string;
+  festiveButton: string;
+  festiveLink: string;
+  festiveImage: string;
+  journalText: string;
+  service1Title: string;
+  service1Text: string;
+  service2Title: string;
+  service2Text: string;
+  service3Title: string;
+  service3Text: string;
+  service4Title: string;
+  service4Text: string;
+
+  /** Menu and footer. */
+  menuBoysImage: string;
+  menuGirlsImage: string;
+  menuBabyImage: string;
+  footerNewsletterText: string;
+  footerPaymentNote: string;
+
+  /** Info pages. Empty = the built-in text. Written in the same simple format as blog posts. */
+  pageShipping: string;
+  pageTerms: string;
+  pagePrivacy: string;
+  /** FAQs: blocks separated by an empty line; the first line is the question. */
+  faqText: string;
 }
 
 export interface CartLine {

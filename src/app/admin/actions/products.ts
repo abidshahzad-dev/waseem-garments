@@ -13,6 +13,8 @@ const variantSchema = z.object({
   sku: z.string().trim().max(60).nullable().optional(),
   price: z.number().min(0).nullable().optional(),
   stock: z.number().int().min(0, 'Stock cannot be negative'),
+  /** Stock when the form was opened; the save applies only the change (see save_product in schema.sql). */
+  original_stock: z.number().int().min(0).nullable().optional(),
 });
 
 const productSchema = z.object({
@@ -54,45 +56,16 @@ export async function saveProduct(input: ProductInput): Promise<ActionResult> {
       seen.add(key);
     }
 
-    const row = { ...fields, slug: slugify(fields.slug || fields.name) };
-    let productId = id;
-    if (productId) {
-      const { error } = await supabase.from('products').update(row).eq('id', productId);
-      if (error) throw error;
-    } else {
-      const { data, error } = await supabase.from('products').insert(row).select('id').single();
-      if (error) throw error;
-      productId = data.id as string;
-    }
-
-    // Sync variants: update kept ones, insert new ones, delete removed ones.
-    const { data: existing } = await supabase.from('product_variants').select('id').eq('product_id', productId);
-    const keep = new Set(variants.filter((v) => v.id).map((v) => v.id));
-    const toDelete = (existing ?? []).map((v) => v.id as string).filter((vid) => !keep.has(vid));
-    if (toDelete.length) {
-      const { error } = await supabase.from('product_variants').delete().in('id', toDelete);
-      if (error) throw error;
-    }
-    const rows = variants.map((v, i) => ({
-      ...(v.id ? { id: v.id } : {}),
-      product_id: productId,
-      size: v.size,
-      color: v.color,
-      color_hex: v.color_hex,
-      sku: v.sku || null,
-      price: v.price ?? null,
-      stock: v.stock,
-      sort_order: i,
-    }));
-    const withId = rows.filter((r) => 'id' in r);
-    const withoutId = rows.filter((r) => !('id' in r));
-    if (withId.length) {
-      const { error } = await supabase.from('product_variants').upsert(withId);
-      if (error) throw error;
-    }
-    if (withoutId.length) {
-      const { error } = await supabase.from('product_variants').insert(withoutId);
-      if (error) throw error;
+    // Names in Urdu (or other non-Latin text) slugify to nothing: use a short generated one.
+    const slug = slugify(fields.slug || fields.name) || `item-${crypto.randomUUID().slice(0, 8)}`;
+    const { data: productId, error } = await supabase.rpc('save_product', {
+      product: { ...fields, id: id ?? null, slug },
+      variants: variants.map((v) => ({ ...v, sku: v.sku || null, price: v.price ?? null })),
+    });
+    if (error) {
+      const busy = error.message.match(/VARIANT_HAS_ORDERS:\s*(.+)/);
+      if (busy) return { ok: false, error: `${busy[1]} has orders that are not delivered yet, so it cannot be removed. Set its stock to 0 instead.` };
+      throw error;
     }
 
     revalidatePath('/', 'layout');
@@ -105,7 +78,16 @@ export async function saveProduct(input: ProductInput): Promise<ActionResult> {
 export async function deleteProduct(id: string): Promise<ActionResult> {
   try {
     const { supabase } = await requireAdmin();
-    const { error } = await supabase.from('products').delete().eq('id', z.string().uuid().parse(id));
+    const productId = z.string().uuid().parse(id);
+    // Open orders still need this product's variants (to restock if they are cancelled).
+    const { data: open } = await supabase
+      .from('order_items')
+      .select('id, order:orders!inner(status)')
+      .eq('product_id', productId)
+      .not('order.status', 'in', '(delivered,cancelled)')
+      .limit(1);
+    if (open?.length) return { ok: false, error: 'This product has orders that are not delivered yet. Hide it from the shop instead, or delete it after those orders are delivered or cancelled.' };
+    const { error } = await supabase.from('products').delete().eq('id', productId);
     if (error) throw error;
     revalidatePath('/', 'layout');
     return { ok: true };

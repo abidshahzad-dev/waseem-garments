@@ -43,10 +43,17 @@ export const SIZE_ORDER = [
   '26', '28', '30', '32', '34', '36', '38', '40',
 ];
 
+/** "S (4-5Y)" sorts as "S"; "4-5 Years" and other unknown sizes sort after known ones, A–Z. */
+const sizeRank = (size: string) => {
+  const exact = SIZE_ORDER.indexOf(size);
+  if (exact !== -1) return exact;
+  return SIZE_ORDER.indexOf(size.replace(/\s*\(.*\)\s*$/, '').trim().toUpperCase());
+};
+
 export function sortSizes(sizes: string[]): string[] {
   return [...sizes].sort((a, b) => {
-    const ia = SIZE_ORDER.indexOf(a);
-    const ib = SIZE_ORDER.indexOf(b);
+    const ia = sizeRank(a);
+    const ib = sizeRank(b);
     if (ia === -1 && ib === -1) return a.localeCompare(b);
     if (ia === -1) return 1;
     if (ib === -1) return -1;

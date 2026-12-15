@@ -15,7 +15,7 @@ export function SiteFooter({ settings, categories }: { settings: SiteSettings; c
         <div className="container-wg grid gap-10 border-b border-white/20 py-14 lg:grid-cols-2 lg:items-end">
           <div>
             <h2 className="display text-3xl text-white sm:text-4xl">Join the list</h2>
-            <p className="mt-3 max-w-md text-white/75">New drops, restocks and the occasional members-only price. One email a week at most.</p>
+            {settings.footerNewsletterText && <p className="mt-3 max-w-md text-white/75">{settings.footerNewsletterText}</p>}
           </div>
           <NewsletterForm />
         </div>
@@ -91,7 +91,7 @@ export function SiteFooter({ settings, categories }: { settings: SiteSettings; c
             <p className="flex items-center gap-2">
               <LogoMark className="h-6 w-auto" inverted /> © {year} Waseem Garments. Designed and stitched in Pakistan.
             </p>
-            <p>Cash on delivery · Bank transfer · 7-day exchange</p>
+            {settings.footerPaymentNote && <p>{settings.footerPaymentNote}</p>}
           </div>
         </div>
       </div>

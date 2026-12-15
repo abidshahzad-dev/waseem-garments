@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { Markdown } from '@/components/blog/markdown';
 import { InfoPage } from '@/components/store/info-page';
 import { getSettings } from '@/lib/catalog';
 import { formatPrice } from '@/lib/format';
@@ -10,6 +11,10 @@ export default async function ShippingPage() {
   const s = await getSettings();
   return (
     <InfoPage eyebrow="Good to know" title="Shipping & returns" tone="stone">
+      {s.pageShipping.trim() ? (
+        <Markdown content={s.pageShipping} />
+      ) : (
+        <>
       <h2>Delivery</h2>
       <ul>
         <li>We deliver to every city in Pakistan through trusted courier partners.</li>
@@ -27,6 +32,8 @@ export default async function ShippingPage() {
       <h2>Returns & refunds</h2>
       <p>If an item arrives damaged or faulty, tell us within 48 hours with a photo and we will replace it or refund you in full, including delivery.</p>
       <p>For hygiene reasons, underwear and items marked final sale cannot be returned unless faulty.</p>
+        </>
+      )}
     </InfoPage>
   );
 }

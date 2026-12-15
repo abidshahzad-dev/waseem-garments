@@ -280,8 +280,15 @@ begin
       from public.order_items i
      where i.order_id = new.id and i.variant_id = v.id;
   elsif old.status = 'cancelled' and new.status <> 'cancelled' then
+    -- Re-opening a cancelled order takes the stock again; refuse if it has sold out since.
+    if exists (
+      select 1 from public.order_items i join public.product_variants v on v.id = i.variant_id
+       where i.order_id = new.id and v.stock < i.quantity
+    ) then
+      raise exception 'OUT_OF_STOCK: not enough stock left to re-open this order';
+    end if;
     update public.product_variants v
-       set stock = greatest(v.stock - i.quantity, 0)
+       set stock = v.stock - i.quantity
       from public.order_items i
      where i.order_id = new.id and i.variant_id = v.id;
   end if;
@@ -291,6 +298,104 @@ $$;
 drop trigger if exists orders_restock on public.orders;
 create trigger orders_restock after update of status on public.orders
   for each row execute function public.restock_cancelled_order();
+
+-- ---------------------------------------------------------------------
+-- Save a product and its sizes/colours in one transaction (Dashboard -> Products).
+--   * Stock is applied as a change from what the form loaded ("original_stock"),
+--     so sales made while the form was open are not undone.
+--   * Variants of other products are never touched; unknown ids become new rows.
+--   * A variant with open (not delivered/cancelled) orders cannot be removed, so a
+--     later cancellation can still put its stock back.
+-- Runs with the caller's rights: row level security limits it to admins.
+-- ---------------------------------------------------------------------
+create or replace function public.save_product(product jsonb, variants jsonb)
+returns uuid
+language plpgsql
+set search_path = public
+as $$
+declare
+  v_id     uuid := nullif(product->>'id', '')::uuid;
+  v_row    jsonb;
+  v_vid    uuid;
+  v_keep   uuid[] := '{}';
+  v_busy   text;
+  v_i      int := 0;
+begin
+  if not public.is_admin() then
+    raise exception 'NOT_ADMIN';
+  end if;
+
+  if v_id is null then
+    insert into public.products (name, slug, short_description, description, category_id, department, season, age_group,
+                                 price, compare_at_price, images, fabric, care, tags, art, is_featured, is_new, is_active)
+    values (product->>'name', product->>'slug', product->>'short_description', product->>'description',
+            nullif(product->>'category_id', '')::uuid, product->>'department', product->>'season', product->>'age_group',
+            (product->>'price')::numeric, nullif(product->>'compare_at_price', '')::numeric,
+            coalesce(array(select jsonb_array_elements_text(product->'images')), '{}'),
+            product->>'fabric', product->>'care',
+            coalesce(array(select jsonb_array_elements_text(product->'tags')), '{}'),
+            product->>'art', (product->>'is_featured')::boolean, (product->>'is_new')::boolean, (product->>'is_active')::boolean)
+    returning id into v_id;
+  else
+    update public.products set
+      name = product->>'name', slug = product->>'slug', short_description = product->>'short_description',
+      description = product->>'description', category_id = nullif(product->>'category_id', '')::uuid,
+      department = product->>'department', season = product->>'season', age_group = product->>'age_group',
+      price = (product->>'price')::numeric, compare_at_price = nullif(product->>'compare_at_price', '')::numeric,
+      images = coalesce(array(select jsonb_array_elements_text(product->'images')), '{}'),
+      fabric = product->>'fabric', care = product->>'care',
+      tags = coalesce(array(select jsonb_array_elements_text(product->'tags')), '{}'),
+      art = product->>'art', is_featured = (product->>'is_featured')::boolean,
+      is_new = (product->>'is_new')::boolean, is_active = (product->>'is_active')::boolean
+    where id = v_id;
+    if not found then
+      raise exception 'PRODUCT_NOT_FOUND';
+    end if;
+  end if;
+
+  -- Keep only ids that really belong to this product.
+  select coalesce(array_agg(pv.id), '{}') into v_keep
+    from public.product_variants pv
+   where pv.product_id = v_id
+     and pv.id in (select nullif(e->>'id', '')::uuid from jsonb_array_elements(variants) e where nullif(e->>'id', '') is not null);
+
+  -- Refuse to remove a variant that open orders still point at.
+  select pv.color || ' / ' || pv.size into v_busy
+    from public.product_variants pv
+    join public.order_items oi on oi.variant_id = pv.id
+    join public.orders o on o.id = oi.order_id
+   where pv.product_id = v_id and not (pv.id = any(v_keep))
+     and o.status not in ('delivered', 'cancelled')
+   limit 1;
+  if v_busy is not null then
+    raise exception 'VARIANT_HAS_ORDERS: %', v_busy;
+  end if;
+
+  delete from public.product_variants pv where pv.product_id = v_id and not (pv.id = any(v_keep));
+
+  for v_row in select * from jsonb_array_elements(variants) loop
+    v_vid := nullif(v_row->>'id', '')::uuid;
+    if v_vid is not null and v_vid = any(v_keep) then
+      update public.product_variants set
+        size = v_row->>'size', color = v_row->>'color', color_hex = v_row->>'color_hex',
+        sku = nullif(v_row->>'sku', ''), price = nullif(v_row->>'price', '')::numeric, sort_order = v_i,
+        stock = case
+                  when v_row ? 'original_stock' and nullif(v_row->>'original_stock', '') is not null
+                    then greatest(stock + ((v_row->>'stock')::int - (v_row->>'original_stock')::int), 0)
+                  else (v_row->>'stock')::int
+                end
+      where id = v_vid;
+    else
+      insert into public.product_variants (product_id, size, color, color_hex, sku, price, stock, sort_order)
+      values (v_id, v_row->>'size', v_row->>'color', v_row->>'color_hex', nullif(v_row->>'sku', ''),
+              nullif(v_row->>'price', '')::numeric, (v_row->>'stock')::int, v_i);
+    end if;
+    v_i := v_i + 1;
+  end loop;
+
+  return v_id;
+end;
+$$;
 
 -- ---------------------------------------------------------------------
 -- Row level security
@@ -355,6 +460,8 @@ grant usage, select on all sequences in schema public to authenticated;
 grant select on public.categories, public.products, public.product_variants, public.posts, public.site_settings to anon;
 
 grant execute on function public.is_admin() to anon, authenticated, service_role;
+revoke execute on function public.save_product(jsonb, jsonb) from public, anon;
+grant execute on function public.save_product(jsonb, jsonb) to authenticated, service_role;
 revoke execute on function public.place_order(jsonb, jsonb) from public, anon, authenticated;
 grant execute on function public.place_order(jsonb, jsonb) to service_role;
 

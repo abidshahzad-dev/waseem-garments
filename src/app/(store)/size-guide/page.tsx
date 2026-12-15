@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   alternates: { canonical: '/size-guide' },
 };
 
-type Chart = { id: string; title: string; note: string; head: string[]; rows: string[][] };
+type Chart = { id: string; title: string; tab?: string; note: string; head: string[]; rows: string[][] };
 
 const ALL_CHARTS: Chart[] = [
   {
@@ -55,6 +55,21 @@ const ALL_CHARTS: Chart[] = [
     ],
   },
   {
+    id: 'kids-letters',
+    title: 'Kids letter sizes (XS–XXL)',
+    tab: 'Kids XS–XXL',
+    note: 'Some styles are sized XS to XXL. The age in brackets, e.g. S (4-5Y), is printed on the product page. Go by height first.',
+    head: ['Size', 'Age', 'Height', 'Chest', 'Waist'],
+    rows: [
+      ['XS', '2–3 years', '92–104', '52–54', '50–51'],
+      ['S', '4–5 years', '104–116', '56–58', '52–53'],
+      ['M', '6–7 years', '116–128', '60–62', '54–55'],
+      ['L', '8–9 years', '128–140', '64–67', '56–58'],
+      ['XL', '10–11 years', '140–152', '68–71', '59–61'],
+      ['XXL', '12–13 years', '152–164', '72–76', '62–65'],
+    ],
+  },
+  {
     id: 'baby',
     title: 'Baby (0–24 months)',
     note: 'Body measurements in cm.',
@@ -70,7 +85,7 @@ const ALL_CHARTS: Chart[] = [
 ];
 
 // Women's and men's charts appear once those departments open (see store-config.ts).
-const CHARTS = ALL_CHARTS.filter((c) => (c.id === 'kids' ? isOpenDepartment('boys') || isOpenDepartment('girls') : isOpenDepartment(c.id)));
+const CHARTS = ALL_CHARTS.filter((c) => (c.id === 'kids' || c.id === 'kids-letters' ? isOpenDepartment('boys') || isOpenDepartment('girls') : isOpenDepartment(c.id)));
 
 export default function SizeGuidePage() {
   return (
@@ -80,7 +95,7 @@ export default function SizeGuidePage() {
         <div className="container-wg flex justify-center gap-2 py-4">
           {CHARTS.map((c) => (
             <a key={c.id} href={`#${c.id}`} className="chip">
-              {c.title.split(' ')[0]}
+              {c.tab ?? c.title.split(' ')[0]}
             </a>
           ))}
         </div>
