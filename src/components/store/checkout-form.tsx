@@ -1,5 +1,6 @@
 'use client';
 
+import { track } from '@/lib/analytics-client';
 import { Banknote, Landmark, Lock } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -51,6 +52,7 @@ export function CheckoutForm({ settings }: { settings: SiteSettings }) {
       return;
     }
     setBusy(true);
+    track('checkout', { value: cartSubtotal });
     try {
       const res = await fetch('/api/orders', {
         method: 'POST',
@@ -70,6 +72,7 @@ export function CheckoutForm({ settings }: { settings: SiteSettings }) {
         'wg-last-order',
         JSON.stringify({ ...body.data, name: parsed.data.name, paymentMethod: parsed.data.paymentMethod, items: cart }),
       );
+      track('purchase', { value: Number(body.data.total) || cartSubtotal, label: String(body.data.order_number ?? '') });
       clearCart();
       router.push(`/order-success?order=${encodeURIComponent(body.data.order_number)}`);
     } catch {

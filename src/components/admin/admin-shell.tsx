@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  BarChart3,
   ExternalLink,
   FileText,
   FolderTree,
@@ -19,10 +20,12 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { LogoMark } from '@/components/brand/logo';
+import { markInternal } from '@/lib/analytics-client';
 import { cn } from '@/lib/format';
 
 const NAV = [
   { href: '/admin', label: 'Overview', Icon: LayoutDashboard },
+  { href: '/admin/analytics', label: 'Analytics', Icon: BarChart3 },
   { href: '/admin/orders', label: 'Orders', Icon: ShoppingCart, badge: 'orders' as const },
   { href: '/admin/products', label: 'Products', Icon: Package },
   { href: '/admin/categories', label: 'Categories', Icon: FolderTree },
@@ -47,6 +50,8 @@ export function AdminShell({
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   useEffect(() => setOpen(false), [pathname]);
+  // The team's own browsing is not counted in Analytics.
+  useEffect(() => markInternal(), []);
 
   const sidebar = (
     <div className="flex h-full flex-col">

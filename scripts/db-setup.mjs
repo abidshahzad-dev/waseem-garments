@@ -32,7 +32,7 @@ const url = new URL(dbUrl);
 url.searchParams.delete('sslmode');
 const client = new pg.Client({ connectionString: url.toString(), ssl: { rejectUnauthorized: false } });
 
-const TABLES = ['admins', 'categories', 'products', 'product_variants', 'orders', 'order_items', 'posts', 'messages', 'subscribers', 'site_settings'];
+const TABLES = ['admins', 'categories', 'products', 'product_variants', 'orders', 'order_items', 'posts', 'messages', 'subscribers', 'site_settings', 'analytics_events'];
 
 try {
   await client.connect();

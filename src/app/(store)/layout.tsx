@@ -1,3 +1,4 @@
+import { AnalyticsTracker } from '@/components/store/analytics-tracker';
 import { CartDrawer } from '@/components/store/cart-drawer';
 import { SiteFooter } from '@/components/store/site-footer';
 import { SiteHeader } from '@/components/store/site-header';
@@ -24,6 +25,7 @@ export default async function StoreLayout({ children }: { children: React.ReactN
       <CartDrawer settings={settings} />
       <WhatsappButton number={settings.whatsapp} />
       <Toasts />
+      <AnalyticsTracker />
     </StoreProvider>
   );
 }

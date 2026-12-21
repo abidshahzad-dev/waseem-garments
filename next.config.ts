@@ -39,7 +39,15 @@ const nextConfig: NextConfig = {
     serverActions: { bodySizeLimit: '6mb' },
   },
   async headers() {
-    return [{ source: '/:path*', headers: securityHeaders }];
+    // Private areas are never indexed, even if someone links to them (robots.txt alone cannot promise that).
+    const noindex = [{ key: 'X-Robots-Tag', value: 'noindex, nofollow, noarchive' }];
+    return [
+      { source: '/:path*', headers: securityHeaders },
+      { source: '/admin/:path*', headers: noindex },
+      { source: '/admin', headers: noindex },
+      { source: '/api/:path*', headers: noindex },
+      { source: '/auth/:path*', headers: noindex },
+    ];
   },
 };
 

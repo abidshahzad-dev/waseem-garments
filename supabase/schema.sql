@@ -398,6 +398,169 @@ end;
 $$;
 
 -- ---------------------------------------------------------------------
+-- Analytics (our own, no Google): page views, product views, searches, clicks,
+-- add-to-cart and orders. Anonymous: a random visitor id from the browser, no IP,
+-- no name or email. Written only by the server (/api/track), read by admins.
+-- ---------------------------------------------------------------------
+create table if not exists public.analytics_events (
+  id           bigint generated always as identity primary key,
+  created_at   timestamptz not null default now(),
+  type         text not null check (type in ('pageview','search','click','add_to_cart','checkout','purchase')),
+  visitor_id   text not null,
+  session_id   text not null,
+  path         text not null default '/',
+  product_slug text,
+  query        text,
+  results      int,
+  label        text,
+  value        numeric(12,2),
+  landing      boolean not null default false,
+  referrer     text,               -- host only, e.g. www.google.com
+  channel      text,               -- direct | search | social | campaign | referral | email
+  utm_source   text,
+  utm_medium   text,
+  utm_campaign text,
+  ref          text,               -- ?ref=... on a shared link
+  device       text,               -- mobile | tablet | desktop
+  country      text
+);
+create index if not exists analytics_events_created_idx on public.analytics_events (created_at desc);
+create index if not exists analytics_events_type_created_idx on public.analytics_events (type, created_at desc);
+create index if not exists analytics_events_session_idx on public.analytics_events (session_id);
+
+-- Everything the Analytics page shows for one period, in one call (Pakistan time for days).
+create or replace function public.analytics_summary(p_from timestamptz, p_to timestamptz, p_limit int default 50)
+returns jsonb
+language sql
+stable
+set search_path = public
+as $$
+  with ev as (
+    select * from public.analytics_events where created_at >= p_from and created_at < p_to
+  ),
+  span as (select p_to - p_from as len),
+  prev as (
+    select * from public.analytics_events, span
+     where created_at >= p_from - span.len and created_at < p_from
+  ),
+  sess as (
+    -- each session's first event decides where the visit came from
+    select distinct on (session_id) session_id, visitor_id, channel, referrer, utm_source, utm_medium, utm_campaign, ref, path, device, country
+      from ev order by session_id, created_at
+  ),
+  totals as (
+    select count(distinct visitor_id) as visitors, count(distinct session_id) as sessions,
+           count(*) filter (where type = 'pageview') as pageviews,
+           count(*) filter (where type = 'pageview' and product_slug is not null) as product_views,
+           count(*) filter (where type = 'search') as searches,
+           count(*) filter (where type = 'click') as clicks,
+           count(*) filter (where type = 'add_to_cart') as add_to_cart,
+           count(*) filter (where type = 'checkout') as checkouts,
+           count(*) filter (where type = 'purchase') as purchases,
+           coalesce(sum(value) filter (where type = 'purchase'), 0) as revenue
+      from ev
+  ),
+  prev_totals as (
+    select count(distinct visitor_id) as visitors, count(distinct session_id) as sessions,
+           count(*) filter (where type = 'pageview') as pageviews,
+           count(*) filter (where type = 'pageview' and product_slug is not null) as product_views,
+           count(*) filter (where type = 'search') as searches,
+           count(*) filter (where type = 'add_to_cart') as add_to_cart,
+           count(*) filter (where type = 'purchase') as purchases,
+           coalesce(sum(value) filter (where type = 'purchase'), 0) as revenue
+      from prev
+  )
+  select jsonb_build_object(
+    'totals', (select to_jsonb(totals) from totals),
+    'previous', (select to_jsonb(prev_totals) from prev_totals),
+    'daily', coalesce((
+      select jsonb_agg(d order by d.day) from (
+        select to_char(created_at at time zone 'Asia/Karachi', 'YYYY-MM-DD') as day,
+               count(distinct visitor_id) as visitors,
+               count(*) filter (where type = 'pageview') as pageviews,
+               count(*) filter (where type = 'purchase') as purchases
+          from ev group by 1
+      ) d), '[]'::jsonb),
+    'pages', coalesce((
+      select jsonb_agg(x) from (
+        select path as key, count(*) as count, count(distinct visitor_id) as visitors
+          from ev where type = 'pageview' group by path order by count(*) desc limit p_limit
+      ) x), '[]'::jsonb),
+    'landing_pages', coalesce((
+      select jsonb_agg(x) from (
+        select path as key, count(*) as count from sess group by path order by count(*) desc limit p_limit
+      ) x), '[]'::jsonb),
+    'products', coalesce((
+      select jsonb_agg(x) from (
+        select e.product_slug as key, coalesce(max(pr.name), e.product_slug) as name,
+               count(*) filter (where e.type = 'pageview') as count,
+               count(distinct e.visitor_id) filter (where e.type = 'pageview') as visitors,
+               count(*) filter (where e.type = 'add_to_cart') as add_to_cart
+          from ev e left join public.products pr on pr.slug = e.product_slug
+         where e.product_slug is not null and e.type in ('pageview', 'add_to_cart')
+         group by e.product_slug order by count(*) filter (where e.type = 'pageview') desc limit p_limit
+      ) x), '[]'::jsonb),
+    'searches', coalesce((
+      select jsonb_agg(x) from (
+        select lower(trim(query)) as key, count(*) as count,
+               round(avg(results)) as avg_results, count(*) filter (where results = 0) as no_results
+          from ev where type = 'search' and query is not null and trim(query) <> ''
+         group by lower(trim(query)) order by count(*) desc limit p_limit
+      ) x), '[]'::jsonb),
+    'channels', coalesce((
+      select jsonb_agg(x) from (
+        select coalesce(channel, 'direct') as key, count(*) as count, count(distinct visitor_id) as visitors
+          from sess group by 1 order by count(*) desc
+      ) x), '[]'::jsonb),
+    'referrers', coalesce((
+      select jsonb_agg(x) from (
+        select referrer as key, count(*) as count from sess where referrer is not null group by referrer order by count(*) desc limit p_limit
+      ) x), '[]'::jsonb),
+    'campaigns', coalesce((
+      select jsonb_agg(x) from (
+        select coalesce(nullif(s.utm_campaign, ''), nullif(s.ref, '')) as key,
+               max(s.utm_source) as source, max(s.utm_medium) as medium,
+               count(*) as count,
+               (select count(*) from ev p where p.type = 'purchase' and p.session_id = any(array_agg(s.session_id))) as purchases
+          from sess s where coalesce(nullif(s.utm_campaign, ''), nullif(s.ref, '')) is not null
+         group by 1 order by count(*) desc limit p_limit
+      ) x), '[]'::jsonb),
+    'clicks', coalesce((
+      select jsonb_agg(x) from (
+        select label as key, count(*) as count, count(distinct visitor_id) as visitors, mode() within group (order by path) as page
+          from ev where type = 'click' and label is not null group by label order by count(*) desc limit p_limit
+      ) x), '[]'::jsonb),
+    'devices', coalesce((
+      select jsonb_agg(x) from (
+        select coalesce(device, 'unknown') as key, count(*) as count from sess group by 1 order by count(*) desc
+      ) x), '[]'::jsonb),
+    'countries', coalesce((
+      select jsonb_agg(x) from (
+        select coalesce(country, 'unknown') as key, count(*) as count from sess group by 1 order by count(*) desc limit p_limit
+      ) x), '[]'::jsonb)
+  );
+$$;
+
+-- Visitors active in the last few minutes (the "live" counter).
+create or replace function public.analytics_live(p_minutes int default 5)
+returns jsonb
+language sql
+stable
+set search_path = public
+as $$
+  select jsonb_build_object(
+    'visitors', count(distinct visitor_id),
+    'pages', coalesce((
+      select jsonb_agg(x) from (
+        select path as key, count(distinct visitor_id) as count from public.analytics_events
+         where created_at > now() - make_interval(mins => p_minutes) and type = 'pageview'
+         group by path order by 2 desc limit 8
+      ) x), '[]'::jsonb)
+  )
+  from public.analytics_events where created_at > now() - make_interval(mins => p_minutes);
+$$;
+
+-- ---------------------------------------------------------------------
 -- Row level security
 --   * Shoppers (anon) can read active products, categories, published posts, settings.
 --   * Orders, messages and subscribers are written only by the server (service role).
@@ -413,6 +576,7 @@ alter table public.posts            enable row level security;
 alter table public.messages         enable row level security;
 alter table public.subscribers      enable row level security;
 alter table public.site_settings    enable row level security;
+alter table public.analytics_events enable row level security;
 
 -- public read
 drop policy if exists "public read categories" on public.categories;
@@ -436,7 +600,7 @@ create policy "public read settings" on public.site_settings for select using (t
 do $$
 declare t text;
 begin
-  foreach t in array array['categories','products','product_variants','orders','order_items','posts','messages','subscribers','site_settings'] loop
+  foreach t in array array['categories','products','product_variants','orders','order_items','posts','messages','subscribers','site_settings','analytics_events'] loop
     execute format('drop policy if exists "admin all %1$s" on public.%1$I', t);
     execute format('create policy "admin all %1$s" on public.%1$I for all to authenticated using (public.is_admin()) with check (public.is_admin())', t);
   end loop;
@@ -462,6 +626,10 @@ grant select on public.categories, public.products, public.product_variants, pub
 grant execute on function public.is_admin() to anon, authenticated, service_role;
 revoke execute on function public.save_product(jsonb, jsonb) from public, anon;
 grant execute on function public.save_product(jsonb, jsonb) to authenticated, service_role;
+revoke execute on function public.analytics_summary(timestamptz, timestamptz, int) from public, anon;
+grant execute on function public.analytics_summary(timestamptz, timestamptz, int) to authenticated, service_role;
+revoke execute on function public.analytics_live(int) from public, anon;
+grant execute on function public.analytics_live(int) to authenticated, service_role;
 revoke execute on function public.place_order(jsonb, jsonb) from public, anon, authenticated;
 grant execute on function public.place_order(jsonb, jsonb) to service_role;
 

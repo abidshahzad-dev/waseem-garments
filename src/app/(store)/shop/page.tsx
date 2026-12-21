@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { TrackSearch } from '@/components/store/analytics-tracker';
 import { PageHero } from '@/components/brand/decor';
 import { ProductCard } from '@/components/product/product-card';
 import { ShopFilters, SortSelect } from '@/components/product/shop-filters';
@@ -57,6 +58,7 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
 
   return (
     <>
+      {query.q && <TrackSearch query={query.q} results={results.length} />}
       <PageHero
         eyebrow={query.q ? 'Search' : 'The shop'}
         title={title}

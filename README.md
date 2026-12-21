@@ -216,3 +216,34 @@ After deploying:
 - Logo: the files in `public/brand/` (full logo, name only and crest, in red and white), shown by `src/components/brand/logo.tsx`. Favicon and app icons: `src/app/icon.png`, `src/app/apple-icon.png`, `public/brand/icon-192.png` and `icon-512.png`. Brand colour: `--color-brand` (#9B0100, taken from the logo) in `src/app/globals.css`.
 - Garment sketches (shown only when a product has no photo at all): `src/components/brand/garment-art.tsx`.
 - Fixed page text (FAQ, policies, size chart): the matching file in `src/app/(store)/`.
+
+## Analytics (built in, no Google Analytics needed)
+
+Dashboard -> **Analytics** shows, for today / 7 / 30 / 90 days / 12 months, with the change against the period before:
+
+- visitors, visits, page views, product views, searches, add-to-cart, orders and sales, plus a visits-per-day chart
+- the visit -> product -> cart -> checkout -> order funnel
+- most viewed pages and landing pages, most viewed products (with add-to-cart counts)
+- what people search for, and searches that found nothing
+- where visitors come from: direct, Google and other search engines, social media, other websites, email and **campaign links**
+- most clicked buttons and links, devices and countries, and visitors on the shop right now (updates every 30 s)
+- a **campaign link builder**: make a link for WhatsApp, Instagram, Facebook, TikTok, ads or a QR flyer and see its visits and orders.
+  A quick alternative is `?ref=name` on any shop address.
+
+How it works: `src/components/store/analytics-tracker.tsx` sends anonymous events to `/api/track`, which stores them in
+`analytics_events` (`supabase/schema.sql`); `analytics_summary()` and `analytics_live()` do the counting.
+No cookies banner is needed: a random id per browser, no names, emails or IP addresses. Bots and browsers that have
+opened the dashboard are not counted. Run `npm run db:setup` once to create the table.
+
+## SEO and AI search
+
+- `/sitemap.xml`: home, shop, collections, every product (with photos), blog posts and info pages; refreshed hourly.
+- `/robots.txt`: open to Google, Bing and the AI assistants (ChatGPT, Claude, Perplexity, Gemini, Copilot, Meta AI, Apple);
+  closed for `/admin`, `/api`, `/auth`, cart, checkout and personal pages, which also send `X-Robots-Tag: noindex`.
+- `/llms.txt`: a plain-text guide to the shop for AI tools, built from the live catalogue.
+- Every page has its own title, description and canonical link; products, FAQ, articles, breadcrumbs and the
+  organisation have structured data (JSON-LD) for rich results.
+- Set `NEXT_PUBLIC_SITE_URL` to your real domain in Vercel. After going live, add the site in
+  [Google Search Console](https://search.google.com/search-console) and [Bing Webmaster Tools](https://www.bing.com/webmasters)
+  (Bing also feeds ChatGPT and Copilot), submit `<your domain>/sitemap.xml`, and put the Google verification code in
+  `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION`.

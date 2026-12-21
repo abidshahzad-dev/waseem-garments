@@ -1,5 +1,6 @@
 'use client';
 
+import { track } from '@/lib/analytics-client';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { CartLine, WishlistItem } from '@/lib/types';
 
@@ -74,6 +75,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const addToCart = useCallback((line: CartLine) => {
+    track('add_to_cart', { product_slug: line.slug, label: `${line.color} / ${line.size}`, value: line.price * line.quantity });
     setCart((current) => {
       const existing = current.find((l) => l.variantId === line.variantId);
       if (existing) {

@@ -1,7 +1,14 @@
 import type { Post, Product, SiteSettings } from './types';
 
-/** Live address of the shop. Set NEXT_PUBLIC_SITE_URL in Vercel so canonical links and the sitemap are correct. */
-export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000').replace(/\/$/, '');
+/**
+ * Live address of the shop, used for canonical links, the sitemap, robots.txt and llms.txt.
+ * Set NEXT_PUBLIC_SITE_URL (e.g. https://waseemgarments.com) in Vercel. Without it, the Vercel
+ * production address is used, so Google never sees "localhost" links.
+ */
+export const SITE_URL = (
+  process.env.NEXT_PUBLIC_SITE_URL ||
+  (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : 'http://localhost:3000')
+).replace(/\/$/, '');
 export const SITE_NAME = 'Waseem Garments';
 export const SITE_DESCRIPTION =
   'Kids clothes made in Pakistan for boys, girls and babies (0–12 years): Eid kurta shalwar and waistcoats, frocks, kurtis, shirts, jeans and winter jackets. Cash on delivery nationwide.';
